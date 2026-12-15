@@ -70,6 +70,9 @@
 - **根因**：此前安装 Vercel GitHub App 时选择了 `Only select repositories`（仅授权了个别旧仓库），新建仓库默认不在授权列表中。
 - **最终解法**：进入 `https://github.com/settings/installations` → 找到 `Vercel` 点 `Configure` → 改为 `All repositories` 或勾选新仓库点 `Save`。
 
-### 踩坑 3-4：Cloudflare 绑定 Vercel 自定义域名时“先灰云签证书，再开橙云保国内可达”
-- **现象 / 报错**：在 Cloudflare 添加 `CNAME imgtest -> ddc8c9968f4161d8.vercel-dns-017.com` 并设为 `DNS only`（灰云）后，Vercel 秒签证书，但国内网络直连 Vercel 裸 IP 报 `ERR_CONNECTION_CLOSED` / TLS 握手断开。
-- **最终解法**：**两步走黄金操作**——① 首次添加 CNAME 先选 `DNS only`（灰云）让 Vercel 完成域名验证与 SSL 签发；② 验证通过后切回 **`Proxied`（橙云开启）**，实测国内与海外均秒开 `https://imgtest.8i8i.top`，且同时激活 Cloudflare CDN 加速与边缘防护。
+### 踩坑 3-4：Cloudflare 绑定 Vercel 自定义域名时“先灰云签证书，再开橙云 + 单域名 SSL=Full 根治 `ERR_TOO_MANY_REDIRECTS`”
+- **现象 / 报错**：
+  1. 首次添加 CNAME 设为 `DNS only`（灰云）后 Vercel 秒签证书，但国内直连 Vercel 裸 IP 报 `ERR_CONNECTION_CLOSED`；
+  2. 切换为 `Proxied`（橙云）后，由于主域名 `8i8i.top` 的全局 SSL 模式为 `Flexible`，Cloudflare 用 HTTP 回源找 Vercel，而 Vercel 强制 308 跳转回 HTTPS，导致浏览器报 **`ERR_TOO_MANY_REDIRECTS`** 死循环。
+- **最终解法（零副作用）**：不改全局 `Flexible`（保护主域名下其他历史业务子域名），在 Cloudflare `Rules → Configuration Rules` 新建规则 `imgtest-ssl-full`：匹配 `(http.host eq "imgtest.8i8i.top")`，动作设 **`SSL = Full`**。
+- **验证结果**：`GET https://imgtest.8i8i.top/`（`redirect: manual`）直接返回 **HTTP `200`**（零重定向），`POST /api/generate` 伪造 Token 返回 **HTTP `403 TURNSTILE_FAILED`**。
