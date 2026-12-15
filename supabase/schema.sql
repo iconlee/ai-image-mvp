@@ -188,6 +188,11 @@ begin
 end;
 $$;
 
+-- 显式授予表与 Schema 权限（兼容新版 Supabase 关闭默认自动暴露 API 权限的安全策略）
+grant usage on schema public to anon, authenticated, service_role;
+grant all privileges on table public.profiles, public.generations, public.orders to service_role;
+grant select on table public.profiles, public.generations, public.orders to authenticated;
+
 -- 收紧 RPC 权限，禁止匿名/普通客户端直接调扣分/加分函数
 revoke all on function public.deduct_credits(uuid, integer) from public, anon, authenticated;
 revoke all on function public.refund_credits(uuid, integer) from public, anon, authenticated;

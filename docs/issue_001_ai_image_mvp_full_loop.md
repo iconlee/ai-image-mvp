@@ -3,7 +3,7 @@
 - **项目目录**：`D:\dev\ai-image-mvp`（完全独立于 `D:\dev\myframe8`，不污染主仓）
 - **GitHub 账号**：`23368266@qq.com`
 - **创建时间**：2026-12-14
-- **当前状态**：`阶段 1 Agnes AI 裸测已通过；阶段 2 登录/积分代码与 SQL 已就绪（待在 Supabase 建项目并执行 schema.sql）`
+- **当前状态**：`阶段 2（Supabase 登录 + 数据库 + 原子积分 + 图文手册）已全链路实测通过，准备进入阶段 3（GitHub + Vercel + Cloudflare + Turnstile）`
 - **测试域名**：`imgtest.8i8i.top`
 - **配套踩坑文档**：`D:\dev\ai-image-mvp\docs\pitfalls_log.md`
 
@@ -44,10 +44,10 @@
 - [x] **验收**：裸测 Agnes AI (`agnes-image-2.1-flash`) HTTP 200 成功返回高清 PNG 图片
 
 ### 阶段 2：Supabase 登录、数据库与积分（Credits）系统
-- [ ] 在 Supabase 创建 Organization 与 `ai-image-mvp` 项目，填入 `.env.local` 三个密钥
-- [x] 编写完整数据库初始化脚本 `supabase/schema.sql`（含 `profiles`/`generations`/`orders`、RLS、新用户自动送 3 积分触发器、原子扣分/退分/幂等加分 RPC）
+- [x] 在 Supabase 创建 Organization（`iconlee's Org`）与 `ai-image-mvp` 项目（Ref: `zigcjjrjfksiltvkhmhw`），写入 `.env.local` 三个密钥
+- [x] 编写完整数据库初始化脚本 `supabase/schema.sql`（含 `profiles`/`generations`/`orders`、RLS、显式 `GRANT`、新用户自动送 3 积分触发器、原子扣分/退分/幂等加分 RPC）
 - [x] 实现前端邮箱密码注册/登录弹框、右上角实时积分余额、后端原子扣 1 积分与失败自动退分、个人历史记录画廊
-- [ ] **验收**：在 Supabase SQL Editor 执行 `schema.sql` → 注册新账号领 3 积分 → 生图扣至 2 积分 → 刷新历史仍在
+- [x] **验收**：在 Supabase SQL Editor 执行 `schema.sql` & 关闭测试期 `Confirm email` → 浏览器注册 `mvp_61280@8i8i.top` → Agnes AI 真实出图（14.39s，`status=succeeded`）→ 数据库 `profiles.credits` 原子扣减生效 → 刷新页面历史画廊持久化展示 → 已沉淀 8 张步骤截图与图文手册 `docs/guide_full_loop_with_screenshots.md`
 
 ### 阶段 3：Vercel 上线 + Cloudflare 域名 + Turnstile 人机校验与限流
 - [ ] 将 GitHub 仓库导入 Vercel，配置线上环境变量并完成首次部署

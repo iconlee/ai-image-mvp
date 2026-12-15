@@ -40,3 +40,15 @@
 ### 避坑 2-2：严禁前端直接修改 `profiles.credits`
 - **风险**：如果 RLS 允许前端用户 `UPDATE profiles`，用户可在浏览器 F12 直接给自己改成 99999 积分。
 - **解法**：RLS 只开放 `SELECT`，所有扣分/退分/充值加分统一通过 `security definer` 的 PostgreSQL 原子 RPC（`deduct_credits` / `refund_credits` / `grant_order_credits`）并仅授权 `service_role` 在 Next.js 服务端调用；同时 `credits >= 0` 约束 + `WHERE credits >= p_amount` 彻底防止并发双花。
+
+### 踩坑 2-3：新版 Supabase 关闭默认表权限导致 `42501 permission denied for table profiles`
+- **现象 / 报错**：SQL Editor 建表成功且新用户注册成功，但页面显示 `积分：0`；后端排查 `service_role` 查询报错：`code: "42501", message: "permission denied for table profiles"`。
+- **根因**：2026 新版 Supabase 创建项目时默认取消了 `Grant API access to new tables automatically`（收紧新表默认暴露），导致手动建的表默认没有对 `service_role` / `authenticated` 授予 `GRANT` 权限。
+- **最终解法**：在 `supabase/schema.sql` 中显式补充：
+  `grant usage on schema public to anon, authenticated, service_role;`
+  `grant all privileges on table public.profiles, public.generations, public.orders to service_role;`
+  `grant select on table public.profiles, public.generations, public.orders to authenticated;`
+- **避坑要点**：以后写 Supabase 建表脚本，**务必显式写齐 `GRANT` 语句**，绝不依赖平台默认自动授权。
+
+### 踩坑 2-4：Supabase 新版 `sb_publishable_` / `sb_secret_` 密钥体系与 SQL 破坏性确认弹窗
+- **现象**：2026 年 Supabase 新项目已默认使用 `Publishable key (sb_publishable_...)` 和 `Secret key (sb_secret_...)` 替代旧版 Legacy `anon/service_role` JWT（旧版将于 2027 年初退役）；另外 SQL 中包含 `drop policy if exists` 时 SQL Editor 会弹出 `Potential issue detected` 二次确认框，需点击 `Run query` 才会真正执行。
