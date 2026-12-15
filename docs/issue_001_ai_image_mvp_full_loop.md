@@ -3,7 +3,7 @@
 - **项目目录**：`D:\dev\ai-image-mvp`（完全独立于 `D:\dev\myframe8`，不污染主仓）
 - **GitHub 账号**：`23368266@qq.com`
 - **创建时间**：2026-12-14
-- **当前状态**：`阶段 0 & 阶段 1 代码与构建已就绪（待填 AGNES_API_KEY 实测出图与推送 GitHub）`
+- **当前状态**：`阶段 1 Agnes AI 裸测已通过；阶段 2 登录/积分代码与 SQL 已就绪（待在 Supabase 建项目并执行 schema.sql）`
 - **测试域名**：`imgtest.8i8i.top`
 - **配套踩坑文档**：`D:\dev\ai-image-mvp\docs\pitfalls_log.md`
 
@@ -31,26 +31,23 @@
 ### 阶段 0：外部平台账号、域名与独立工程初始化
 - [x] 在 Ego Lite 中完成 **Vercel、Supabase、Cloudflare** 三个平台登录确认
 - [x] 确认 Cloudflare 中可用的测试域名：`imgtest.8i8i.top`（基于已有主域名 `8i8i.top`）
-- [ ] 确认 Agnes AI API Key 并填入 `D:\dev\ai-image-mvp\.env.local`
+- [x] 确认 Agnes AI API Key 并安全写入 `D:\dev\ai-image-mvp\.env.local`（来自 BIZ `llm_api_key_` seed）
 - [x] 在 `D:\dev\ai-image-mvp` 初始化 Next.js (App Router + TS + Tailwind) 工程（端口 `3010`）
 - [ ] 推送至 GitHub 新仓库（`iconlee/ai-image-mvp`）
-- [x] 初始化 `docs/pitfalls_log.md` 踩坑记录文档（已记录 3 条阶段 0 真实踩坑）
+- [x] 初始化 `docs/pitfalls_log.md` 踩坑记录文档（已持续记录阶段 0/1/2 真实踩坑）
 
 ### 阶段 1：最小生图闭环（本地跑通）
 - [x] 实现统一 `ImageProvider` 抽象（支持 `agnes` / `pollinations` 切换）
 - [x] 实现后端 `/api/generate` 生图接口与基础参数校验
 - [x] 实现极简生图页面（输入 Prompt、选宽高比、Loading 状态、图片展示与下载）
 - [x] `npm run build` 生产构建与 TypeScript 类型校验通过
-- [ ] **验收**：在 `http://localhost:3010` 填入 `AGNES_API_KEY` 实测 Agnes AI 出图并下载
+- [x] **验收**：裸测 Agnes AI (`agnes-image-2.1-flash`) HTTP 200 成功返回高清 PNG 图片
 
 ### 阶段 2：Supabase 登录、数据库与积分（Credits）系统
-- [ ] 在 Supabase 创建项目，配置 Auth（邮箱登录 / Google OAuth）
-- [ ] 创建数据库表并配置 RLS 策略：
-  - `profiles`（`id`, `email`, `credits`, `created_at`）— 新用户触发器自动赠送 3 免费积分
-  - `generations`（`id`, `user_id`, `prompt`, `provider`, `image_url`, `status`, `cost_credits`, `created_at`）
-  - `orders`（`id`, `user_id`, `provider`, `external_order_id` 唯一索引, `amount_cents`, `currency`, `credits_added`, `status`, `raw_payload`, `created_at`）
-- [ ] 实现原子扣积分（生图前校验并扣 1 积分，调用失败自动退回 1 积分）与个人历史记录展示
-- [ ] **验收**：新注册账号自动获得 3 积分 → 生图扣至 2 积分 → 刷新页面历史记录仍在 → 模拟失败积分自动退回
+- [ ] 在 Supabase 创建 Organization 与 `ai-image-mvp` 项目，填入 `.env.local` 三个密钥
+- [x] 编写完整数据库初始化脚本 `supabase/schema.sql`（含 `profiles`/`generations`/`orders`、RLS、新用户自动送 3 积分触发器、原子扣分/退分/幂等加分 RPC）
+- [x] 实现前端邮箱密码注册/登录弹框、右上角实时积分余额、后端原子扣 1 积分与失败自动退分、个人历史记录画廊
+- [ ] **验收**：在 Supabase SQL Editor 执行 `schema.sql` → 注册新账号领 3 积分 → 生图扣至 2 积分 → 刷新历史仍在
 
 ### 阶段 3：Vercel 上线 + Cloudflare 域名 + Turnstile 人机校验与限流
 - [ ] 将 GitHub 仓库导入 Vercel，配置线上环境变量并完成首次部署

@@ -24,4 +24,19 @@
 ---
 
 ## 阶段 1：最小生图闭环（本地跑通）
-- *(待本地构建与生图实测完成后补充)*
+
+### 经验 1-1：Agnes AI 生图裸测一次通过（标准 OpenAI 协议）
+- **验证接口**：`POST https://apihub.agnes-ai.com/v1/images/generations`（模型：`agnes-image-2.1-flash`）
+- **实测结果**：HTTP `200`，耗时约 13s，返回标准 `{ data: [{ url: "https://platform-outputs.agnes-ai.space/..." }] }`。
+- **避坑要点**：`.env.local` 写入密钥后，Next.js dev server 需重启才能加载新增环境变量；且务必确认 `.env.local` 被 `.gitignore` 忽略，不提交明文 Key。
+
+---
+
+## 阶段 2：Supabase 登录、数据库与积分（Credits）系统
+
+### 经验 2-1：国内镜像源提速 30 倍
+- 使用 `npm install @supabase/supabase-js @supabase/ssr --registry=https://registry.npmmirror.com` 仅耗时 **19 秒**（对比之前直连官方源 11 分钟）。
+
+### 避坑 2-2：严禁前端直接修改 `profiles.credits`
+- **风险**：如果 RLS 允许前端用户 `UPDATE profiles`，用户可在浏览器 F12 直接给自己改成 99999 积分。
+- **解法**：RLS 只开放 `SELECT`，所有扣分/退分/充值加分统一通过 `security definer` 的 PostgreSQL 原子 RPC（`deduct_credits` / `refund_credits` / `grant_order_credits`）并仅授权 `service_role` 在 Next.js 服务端调用；同时 `credits >= 0` 约束 + `WHERE credits >= p_amount` 彻底防止并发双花。
