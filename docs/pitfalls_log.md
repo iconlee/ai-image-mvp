@@ -52,3 +52,15 @@
 
 ### 踩坑 2-4：Supabase 新版 `sb_publishable_` / `sb_secret_` 密钥体系与 SQL 破坏性确认弹窗
 - **现象**：2026 年 Supabase 新项目已默认使用 `Publishable key (sb_publishable_...)` 和 `Secret key (sb_secret_...)` 替代旧版 Legacy `anon/service_role` JWT（旧版将于 2027 年初退役）；另外 SQL 中包含 `drop policy if exists` 时 SQL Editor 会弹出 `Potential issue detected` 二次确认框，需点击 `Run query` 才会真正执行。
+
+---
+
+## 阶段 3：GitHub 推送、Vercel 部署与 Cloudflare Turnstile 防刷
+
+### 踩坑 3-1：HTTPS 推送含多张截图仓库遇 `HTTP 408` 断开
+- **现象 / 报错**：首次 `git push -u origin main`（含 8 张 PNG 截图约 1.3MB）在跨境网络下报错：`RPC failed; HTTP 408 curl 22` / `unexpected disconnect while reading sideband packet`。
+- **最终解法**：执行 `git -c http.postBuffer=524288000 -c http.version=HTTP/1.1 push -u origin main`，调大缓冲区并强制 HTTP/1.1，23 秒稳定推送成功。
+
+### 避坑 3-2：Cloudflare Turnstile Token 为一次性凭证
+- **风险**：前端校验通过拿到 `turnstileToken` 后，如果用户连续点两次“生成图片”而前端未重置 Widget，第二次请求会触发 Cloudflare `timeout-or-duplicate` 报错。
+- **解法**：在 `TurnstileWidget.tsx` 中监听 `resetSignal`，每次请求结束（无论成功失败）自动调用 `window.turnstile.reset()` 刷新新 Token。
