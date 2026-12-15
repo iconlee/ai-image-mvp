@@ -59,6 +59,7 @@ export default function HomePage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState<"" | "google" | "github">("");
   const [authMessage, setAuthMessage] = useState("");
 
   const fetchMe = useCallback(async () => {
@@ -117,6 +118,32 @@ export default function HomePage() {
       }
     } finally {
       setAuthLoading(false);
+    }
+  }
+
+  async function handleOAuthSignIn(oauthProvider: "google" | "github") {
+    const supabase = createBrowserSupabase();
+    if (!supabase) {
+      setAuthMessage("尚未配置 Supabase 环境变量");
+      return;
+    }
+
+    setOauthLoading(oauthProvider);
+    setAuthMessage("");
+    try {
+      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+        provider: oauthProvider,
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (oauthErr) {
+        setAuthMessage(oauthErr.message);
+        setOauthLoading("");
+      }
+    } catch (err) {
+      setAuthMessage(err instanceof Error ? err.message : "第三方登录发起失败");
+      setOauthLoading("");
     }
   }
 
@@ -376,6 +403,44 @@ export default function HomePage() {
               >
                 关闭
               </button>
+            </div>
+
+            <div className="space-y-2.5 mb-4">
+              <button
+                type="button"
+                disabled={Boolean(oauthLoading) || authLoading}
+                onClick={() => handleOAuthSignIn("google")}
+                className="w-full py-2 px-3 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm font-medium hover:bg-gray-50 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z" />
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.09A12 12 0 0 0 12 24z" />
+                  <path fill="#FBBC05" d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.62H1.28a12 12 0 0 0 0 10.76l4-3.09z" />
+                  <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.09c.95-2.84 3.6-4.95 6.72-4.95z" />
+                </svg>
+                {oauthLoading === "google" ? "正在跳转 Google 授权..." : "使用 Google 账号继续"}
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(oauthLoading) || authLoading}
+                onClick={() => handleOAuthSignIn("github")}
+                className="w-full py-2 px-3 rounded-lg border border-gray-900 bg-gray-900 text-white text-sm font-medium hover:bg-gray-800 disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.06 11.06 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z" />
+                </svg>
+                {oauthLoading === "github" ? "正在跳转 GitHub 授权..." : "使用 GitHub 账号继续"}
+              </button>
+            </div>
+
+            <div className="relative my-4">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-gray-200" />
+              </div>
+              <div className="relative flex justify-center text-xs">
+                <span className="bg-white px-2 text-gray-400">或使用邮箱登录 / 注册</span>
+              </div>
             </div>
 
             <form onSubmit={handleAuthSubmit} className="space-y-3">
