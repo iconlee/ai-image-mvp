@@ -64,3 +64,12 @@
 ### 避坑 3-2：Cloudflare Turnstile Token 为一次性凭证
 - **风险**：前端校验通过拿到 `turnstileToken` 后，如果用户连续点两次“生成图片”而前端未重置 Widget，第二次请求会触发 Cloudflare `timeout-or-duplicate` 报错。
 - **解法**：在 `TurnstileWidget.tsx` 中监听 `resetSignal`，每次请求结束（无论成功失败）自动调用 `window.turnstile.reset()` 刷新新 Token。
+
+### 踩坑 3-3：Vercel 导入私有仓库报 `Could not access the repository`
+- **现象 / 报错**：Vercel 已绑定 GitHub，但新建仓库 `ai-image-mvp` 搜不到或无法导入。
+- **根因**：此前安装 Vercel GitHub App 时选择了 `Only select repositories`（仅授权了个别旧仓库），新建仓库默认不在授权列表中。
+- **最终解法**：进入 `https://github.com/settings/installations` → 找到 `Vercel` 点 `Configure` → 改为 `All repositories` 或勾选新仓库点 `Save`。
+
+### 踩坑 3-4：Cloudflare 绑定 Vercel 自定义域名时“先灰云签证书，再开橙云保国内可达”
+- **现象 / 报错**：在 Cloudflare 添加 `CNAME imgtest -> ddc8c9968f4161d8.vercel-dns-017.com` 并设为 `DNS only`（灰云）后，Vercel 秒签证书，但国内网络直连 Vercel 裸 IP 报 `ERR_CONNECTION_CLOSED` / TLS 握手断开。
+- **最终解法**：**两步走黄金操作**——① 首次添加 CNAME 先选 `DNS only`（灰云）让 Vercel 完成域名验证与 SSL 签发；② 验证通过后切回 **`Proxied`（橙云开启）**，实测国内与海外均秒开 `https://imgtest.8i8i.top`，且同时激活 Cloudflare CDN 加速与边缘防护。

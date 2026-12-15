@@ -65,8 +65,45 @@
 
 ---
 
-## 阶段 3 ~ 阶段 6（待推进）
-* **阶段 3**：推送 GitHub + Vercel 部署 + Cloudflare 绑定 `imgtest.8i8i.top` + Turnstile 人机校验与限流
+## 阶段 3：GitHub 推送、Vercel 部署、域名绑定与 Turnstile 人机防刷（已完成并公网实测通过）
+
+### 3.1 创建 GitHub 私有仓库并推送代码
+* **仓库地址**：`https://github.com/iconlee/ai-image-mvp`（Private）
+* **避坑提醒**：推送含多张高清截图的仓库遇 `HTTP 408` 时，使用 `git -c http.postBuffer=524288000 -c http.version=HTTP/1.1 push -u origin main` 稳定推送。
+
+![GitHub 仓库创建完成](screenshots/s3_01_github_repo.png)
+
+### 3.2 在 Cloudflare 开通 Turnstile 人机校验
+* **入口**：Cloudflare 左侧 `Application security` → `Turnstile` → `Add Widget`
+* **配置**：Widget 名称 `ai-image-mvp`，Hostnames 添加 **`imgtest.8i8i.top`** 与 **`localhost`**，模式选 `Managed (Recommended)`；创建后将 `Site Key`（前端公开）与 `Secret Key`（后端私密）写入环境变量。
+
+![Cloudflare Turnstile 创建配置](screenshots/s3_02_cloudflare_turnstile_add.png)
+
+### 3.3 导入 Vercel、配置生产环境变量与绑定域名
+* **导入仓库**：在 Vercel 导入 `iconlee/ai-image-mvp`（若搜不到新私有仓库，需到 GitHub `Settings → Applications → Vercel` 补勾授权）。
+* **环境变量**：在 `Settings → Environment Variables` 通过 `Import .env` 一次性导入全部 10 项生产环境变量（Agnes AI + Supabase + Turnstile，且将 `NEXT_PUBLIC_SITE_URL` 设为 `https://imgtest.8i8i.top`）。
+
+![Vercel 生产环境变量配置完成（密钥脱敏态）](screenshots/s3_03_vercel_env_saved.png)
+
+* **绑定自定义域名**：在 `Settings → Domains` 点击 `Add Existing`，添加 **`imgtest.8i8i.top`**，获取 Vercel 分配的专属 CNAME：`ddc8c9968f4161d8.vercel-dns-017.com`。
+
+![Vercel 添加自定义域名 imgtest.8i8i.top](screenshots/s3_04_vercel_domains.png)
+
+### 3.4 在 Cloudflare 添加 CNAME 解析记录
+* **入口**：Cloudflare 选中 `8i8i.top` → `DNS` → `Records` → `Add record`
+* **配置**：Type 选 **`CNAME`**，Name 填 **`imgtest`**，Target 填 **`ddc8c9968f4161d8.vercel-dns-017.com`**，Proxy status 先设为 **`DNS only`（灰云）** 以便 Vercel 快速签发 SSL 证书。
+
+![Cloudflare 添加 imgtest CNAME 记录](screenshots/s3_05_cloudflare_dns.png)
+
+### 3.5 公网 HTTPS 与 Turnstile 403 防刷实测验收
+1. **防刷接口实测**：直接向公网 `/api/generate` 发送伪造 Token（`turnstileToken: "fake-token-123"`），服务端立即返回 **HTTP `403`**（`code: "TURNSTILE_FAILED"`），**零扣分、零调模型**。
+2. **正式公网页面验收**：访问 **`https://imgtest.8i8i.top`**，HTTPS 证书生效、Turnstile 人机校验组件正常渲染：
+
+![公网正式域名 imgtest.8i8i.top 与 Turnstile 验收](screenshots/s3_06_prod_imgtest_turnstile.png)
+
+---
+
+## 阶段 4 ~ 阶段 6（待推进）
 * **阶段 4**：Creem + Dodo Payments 双支付通道沙箱与 Webhook 幂等加积分
 * **阶段 5**：合规页（Privacy/Terms/Refund）+ Resend 邮件 + 基础 SEO 与统计
 * **阶段 6**：全链路终验与踩坑复盘定稿

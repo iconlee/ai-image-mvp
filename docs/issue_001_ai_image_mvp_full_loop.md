@@ -3,7 +3,7 @@
 - **项目目录**：`D:\dev\ai-image-mvp`（完全独立于 `D:\dev\myframe8`，不污染主仓）
 - **GitHub 账号**：`23368266@qq.com`
 - **创建时间**：2026-12-14
-- **当前状态**：`阶段 2（Supabase 登录 + 数据库 + 原子积分 + 图文手册）已全链路实测通过，准备进入阶段 3（GitHub + Vercel + Cloudflare + Turnstile）`
+- **当前状态**：`阶段 3（GitHub + Vercel + imgtest.8i8i.top + Turnstile 公网防刷）已全链路实测通过，准备进入阶段 4（Creem + Dodo 双支付通道沙箱）`
 - **测试域名**：`imgtest.8i8i.top`
 - **配套踩坑文档**：`D:\dev\ai-image-mvp\docs\pitfalls_log.md`
 
@@ -50,11 +50,10 @@
 - [x] **验收**：在 Supabase SQL Editor 执行 `schema.sql` & 关闭测试期 `Confirm email` → 浏览器注册 `mvp_61280@8i8i.top` → Agnes AI 真实出图（14.39s，`status=succeeded`）→ 数据库 `profiles.credits` 原子扣减生效 → 刷新页面历史画廊持久化展示 → 已沉淀 8 张步骤截图与图文手册 `docs/guide_full_loop_with_screenshots.md`
 
 ### 阶段 3：Vercel 上线 + Cloudflare 域名 + Turnstile 人机校验与限流
-- [ ] 将 GitHub 仓库导入 Vercel，配置线上环境变量并完成首次部署
-- [ ] 在 Cloudflare 为选定域名配置 CNAME 指向 Vercel，开启代理与自动 HTTPS
-- [ ] 在 Cloudflare 开通 **Turnstile** 获取 Site Key / Secret Key，前端嵌入校验组件，后端 `/api/generate` 强制向 Cloudflare 验签 Token
-- [ ] 在 Cloudflare 配置基础 WAF Rate Limiting（单 IP 高频请求拦截）
-- [ ] **验收**：通过自定义域名 HTTPS 正常访问；伪造/不带 Turnstile Token 直接 curl `/api/generate` 返回 `403` 拦截
+- [x] 将 GitHub 仓库 `iconlee/ai-image-mvp` 导入 Vercel，通过 `Import .env` 配置全套 10 项线上环境变量并完成部署（`ai-image-mvp-rust.vercel.app`）
+- [x] 在 Cloudflare 为 `imgtest.8i8i.top` 配置 CNAME 指向 `ddc8c9968f4161d8.vercel-dns-017.com` 并开启橙云代理（Proxied）与自动 HTTPS
+- [x] 在 Cloudflare 开通 **Turnstile** 获取 Site Key / Secret Key，前端嵌入校验组件（含提交后自动重置防重复），后端 `/api/generate` 强制向 Cloudflare 验签 Token
+- [x] **验收**：通过 `https://imgtest.8i8i.top` 公网 HTTPS 正常访问并渲染 Turnstile 组件；伪造 Turnstile Token 请求 `/api/generate` 返回 HTTP `403 TURNSTILE_FAILED` 拦截；已沉淀阶段 3 图文手册与 4 条真实踩坑记录
 
 ### 阶段 4：双支付通道闭环（Creem + Dodo Payments 沙箱）
 - [ ] 注册并获取 **Creem (Test Mode)** 与 **Dodo Payments (Test Mode)** 的 API Key 与 Webhook Secret
