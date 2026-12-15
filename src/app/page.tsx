@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
 
 type AspectRatio = "1:1" | "16:9" | "9:16";
 type ProviderName = "agnes" | "pollinations";
@@ -44,6 +47,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<GenerateResponse | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
   // 阶段 2：用户登录与积分状态
   const [supabaseConfigured, setSupabaseConfigured] = useState(false);
@@ -127,6 +132,10 @@ export default function HomePage() {
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
     if (!prompt.trim() || loading) return;
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      setError("请先等待上方人机校验（Turnstile）通过后再生成图片。");
+      return;
+    }
 
     setLoading(true);
     setError("");
@@ -134,7 +143,7 @@ export default function HomePage() {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, aspectRatio, provider }),
+        body: JSON.stringify({ prompt, aspectRatio, provider, turnstileToken }),
       });
       const data = (await res.json()) as GenerateResponse;
 
@@ -157,6 +166,9 @@ export default function HomePage() {
       setError(err instanceof Error ? err.message : "网络请求失败");
     } finally {
       setLoading(false);
+      if (TURNSTILE_SITE_KEY) {
+        setTurnstileResetSignal((n) => n + 1);
+      }
     }
   }
 
@@ -275,9 +287,17 @@ export default function HomePage() {
           </div>
         </div>
 
+        {TURNSTILE_SITE_KEY && (
+          <TurnstileWidget
+            siteKey={TURNSTILE_SITE_KEY}
+            resetSignal={turnstileResetSignal}
+            onToken={setTurnstileToken}
+          />
+        )}
+
         <button
           type="submit"
-          disabled={loading || !prompt.trim()}
+          disabled={loading || !prompt.trim() || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
           className="w-full py-2.5 rounded-lg bg-gray-900 text-white text-sm font-medium hover:bg-gray-800 disabled:opacity-50"
         >
           {loading ? "正在生成图片，请稍候..." : supabaseConfigured ? "生成图片（消耗 1 积分）" : "生成图片"}

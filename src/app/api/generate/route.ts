@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { generateImage, type AspectRatio, type ProviderName } from "@/lib/image-provider";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { isTurnstileConfigured, verifyTurnstileToken } from "@/lib/turnstile";
 
 const VALID_RATIOS: AspectRatio[] = ["1:1", "16:9", "9:16"];
 const VALID_PROVIDERS: ProviderName[] = ["agnes", "pollinations"];
@@ -13,6 +14,7 @@ export async function POST(req: Request) {
       prompt?: string;
       aspectRatio?: string;
       provider?: string;
+      turnstileToken?: string;
     };
 
     const prompt = (body.prompt || "").trim();
@@ -21,6 +23,23 @@ export async function POST(req: Request) {
     }
     if (prompt.length > 1000) {
       return NextResponse.json({ ok: false, error: "提示词长度不能超过 1000 字符" }, { status: 400 });
+    }
+
+    // 阶段 3：服务端强制校验 Cloudflare Turnstile 人机 Token（先验人机，防未授权脚本刷接口）
+    if (isTurnstileConfigured()) {
+      const forwardedFor = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for");
+      const remoteIp = forwardedFor ? forwardedFor.split(",")[0].trim() : null;
+      const check = await verifyTurnstileToken(body.turnstileToken || "", remoteIp);
+      if (!check.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "TURNSTILE_FAILED",
+            error: `人机校验未通过（${check.errorCodes.join(", ") || "invalid-token"}），请完成验证后重试。`,
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const aspectRatio = VALID_RATIOS.includes(body.aspectRatio as AspectRatio)
