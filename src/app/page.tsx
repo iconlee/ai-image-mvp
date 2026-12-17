@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 
@@ -29,6 +30,17 @@ interface GenerationItem {
   created_at: string;
 }
 
+interface OrderItem {
+  id: string;
+  provider: string;
+  external_order_id: string;
+  amount_cents: number;
+  currency: string;
+  credits_added: number;
+  status: string;
+  created_at: string;
+}
+
 interface GenerateResponse {
   ok: boolean;
   code?: string;
@@ -50,11 +62,17 @@ export default function HomePage() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
-  // 阶段 2：用户登录与积分状态
+  // 阶段 2/4：用户登录、积分、双支付通道与订单状态
   const [supabaseConfigured, setSupabaseConfigured] = useState(false);
+  const [paymentProviders, setPaymentProviders] = useState({ creem: false, dodo: false });
   const [user, setUser] = useState<UserProfile | null>(null);
   const [generations, setGenerations] = useState<GenerationItem[]>([]);
+  const [orders, setOrders] = useState<OrderItem[]>([]);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showPricingModal, setShowPricingModal] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState<"" | "creem" | "dodo">("");
+  const [checkoutError, setCheckoutError] = useState("");
+  const [paymentNotice, setPaymentNotice] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -68,8 +86,12 @@ export default function HomePage() {
       const data = await res.json();
       if (data.ok) {
         setSupabaseConfigured(Boolean(data.supabaseConfigured));
+        if (data.paymentProviders) {
+          setPaymentProviders(data.paymentProviders);
+        }
         setUser(data.user || null);
         setGenerations(data.generations || []);
+        setOrders(data.orders || []);
       }
     } catch {
       // 忽略初始化读取异常
@@ -78,6 +100,16 @@ export default function HomePage() {
 
   useEffect(() => {
     fetchMe();
+    // 识别支付回跳参数，自动展示到账提示并二次刷新余额
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("payment") === "success") {
+        const prov = params.get("provider") || "payment";
+        setPaymentNotice(`已从 ${prov.toUpperCase()} 支付页返回，Webhook 到账后积分会自动增加（如尚未刷新可稍候 2 秒）。`);
+        const timer = setTimeout(() => fetchMe(), 2500);
+        return () => clearTimeout(timer);
+      }
+    }
   }, [fetchMe]);
 
   async function handleAuthSubmit(e: React.FormEvent) {
@@ -147,6 +179,33 @@ export default function HomePage() {
     }
   }
 
+  async function handleCheckout(payProvider: "creem" | "dodo") {
+    if (!user) {
+      setShowPricingModal(false);
+      setShowAuthModal(true);
+      return;
+    }
+    setCheckoutLoading(payProvider);
+    setCheckoutError("");
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: payProvider, packId: "pack_50" }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.checkoutUrl) {
+        setCheckoutError(data.error || "创建支付链接失败");
+        setCheckoutLoading("");
+        return;
+      }
+      window.location.href = data.checkoutUrl;
+    } catch (err) {
+      setCheckoutError(err instanceof Error ? err.message : "网络请求失败");
+      setCheckoutLoading("");
+    }
+  }
+
   async function handleSignOut() {
     const supabase = createBrowserSupabase();
     if (supabase) {
@@ -154,6 +213,7 @@ export default function HomePage() {
     }
     setUser(null);
     setGenerations([]);
+    setOrders([]);
   }
 
   async function handleGenerate(e: React.FormEvent) {
@@ -182,6 +242,8 @@ export default function HomePage() {
         setError(data.error || "生成失败，请检查配置");
         if (data.code === "UNAUTHORIZED") {
           setShowAuthModal(true);
+        } else if (data.code === "INSUFFICIENT_CREDITS") {
+          setShowPricingModal(true);
         }
       } else {
         setResult(data);
@@ -205,7 +267,7 @@ export default function HomePage() {
         <div>
           <h1 className="text-xl font-semibold text-gray-900">AI Image MVP</h1>
           <p className="text-xs text-gray-500 mt-1">
-            目标域名：imgtest.8i8i.top · {supabaseConfigured ? "Phase 2 登录与积分闭环" : "Phase 1 本地生图模式"}
+            目标域名：imgtest.8i8i.top · {supabaseConfigured ? "全链路登录、防刷与双支付闭环" : "Phase 1 本地生图模式"}
           </p>
         </div>
 
@@ -216,6 +278,16 @@ export default function HomePage() {
                 <span className="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
                   积分：{user.credits}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCheckoutError("");
+                    setShowPricingModal(true);
+                  }}
+                  className="text-xs px-2.5 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 font-medium"
+                >
+                  充值积分 (+50)
+                </button>
                 <span className="text-xs text-gray-600 max-w-[160px] truncate">{user.email}</span>
                 <button
                   type="button"
@@ -245,6 +317,22 @@ export default function HomePage() {
           )}
         </div>
       </header>
+
+      {paymentNotice && (
+        <div className="mb-5 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-800 flex items-center justify-between gap-2">
+          <span>{paymentNotice}</span>
+          <button
+            type="button"
+            onClick={() => {
+              fetchMe();
+              setPaymentNotice("");
+            }}
+            className="shrink-0 px-2 py-1 rounded border border-emerald-300 hover:bg-emerald-100"
+          >
+            刷新余额
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleGenerate} className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
         <div>
@@ -389,6 +477,87 @@ export default function HomePage() {
         </section>
       )}
 
+      {supabaseConfigured && user && orders.length > 0 && (
+        <section className="mt-8 bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+          <h2 className="text-sm font-semibold text-gray-800 mb-2.5">我的充值订单（Webhook 幂等入库）</h2>
+          <div className="space-y-2">
+            {orders.map((o) => (
+              <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-gray-100 pt-2 first:border-t-0 first:pt-0">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium uppercase">
+                    {o.provider}
+                  </span>
+                  <span className="text-gray-700 font-mono">{o.external_order_id}</span>
+                </div>
+                <div className="text-gray-600">
+                  +{o.credits_added} 积分 · {(o.amount_cents / 100).toFixed(2)} {o.currency} · {o.status}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {showPricingModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-semibold text-gray-900">充值积分（沙箱测试闭环）</h2>
+              <button
+                type="button"
+                onClick={() => setShowPricingModal(false)}
+                className="text-gray-400 hover:text-gray-700 text-sm"
+              >
+                关闭
+              </button>
+            </div>
+            <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-4 mb-4">
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm font-semibold text-gray-900">50 Credits Pack</span>
+                <span className="text-xl font-bold text-indigo-700">$5.00</span>
+              </div>
+              <p className="text-xs text-gray-600 mt-1">
+                一次性购买 50 积分（约可生成 50 张 AI 图片），支付回调 Webhook 验签通过后自动幂等入账。
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={Boolean(checkoutLoading) || !paymentProviders.creem}
+                onClick={() => handleCheckout("creem")}
+                className="w-full py-2.5 px-3 rounded-lg bg-gray-900 text-white text-sm font-medium hover:bg-gray-800 disabled:opacity-50"
+              >
+                {checkoutLoading === "creem"
+                  ? "正在创建 Creem 结账会话..."
+                  : paymentProviders.creem
+                    ? "使用 Creem 沙箱支付 ($5 / +50 积分)"
+                    : "Creem 通道未配置"}
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(checkoutLoading) || !paymentProviders.dodo}
+                onClick={() => handleCheckout("dodo")}
+                className="w-full py-2.5 px-3 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+              >
+                {checkoutLoading === "dodo"
+                  ? "正在创建 Dodo 结账会话..."
+                  : paymentProviders.dodo
+                    ? "使用 Dodo Payments 沙箱支付 ($5 / +50 积分)"
+                    : "Dodo Payments 通道待开启 2FA 密钥后自动启用"}
+              </button>
+            </div>
+
+            {checkoutError && (
+              <div className="mt-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">
+                {checkoutError}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {showAuthModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl">
@@ -496,6 +665,20 @@ export default function HomePage() {
           </div>
         </div>
       )}
+      <footer className="mt-12 pt-6 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500">
+        <div>© {new Date().getFullYear()} AI Image MVP · Support: iconlee28@gmail.com</div>
+        <nav className="flex items-center gap-4">
+          <Link href="/privacy" className="hover:text-gray-900 underline">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="hover:text-gray-900 underline">
+            Terms of Service
+          </Link>
+          <Link href="/refund" className="hover:text-gray-900 underline">
+            Refund Policy
+          </Link>
+        </nav>
+      </footer>
     </main>
   );
 }

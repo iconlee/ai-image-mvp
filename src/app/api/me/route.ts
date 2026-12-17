@@ -1,17 +1,22 @@
 import { NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { getPaymentProviderStatus } from "@/lib/payment";
 
 export async function GET() {
   const supabase = await createServerSupabase();
   const admin = createAdminSupabase();
 
+  const paymentProviders = getPaymentProviderStatus();
+
   if (!supabase || !admin) {
     return NextResponse.json({
       ok: true,
       supabaseConfigured: false,
+      paymentProviders,
       user: null,
       generations: [],
+      orders: [],
     });
   }
 
@@ -23,8 +28,10 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       supabaseConfigured: true,
+      paymentProviders,
       user: null,
       generations: [],
+      orders: [],
     });
   }
 
@@ -51,14 +58,23 @@ export async function GET() {
     .order("created_at", { ascending: false })
     .limit(12);
 
+  const { data: orders } = await admin
+    .from("orders")
+    .select("id, provider, external_order_id, amount_cents, currency, credits_added, status, created_at")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(5);
+
   return NextResponse.json({
     ok: true,
     supabaseConfigured: true,
+    paymentProviders,
     user: {
       id: user.id,
       email: user.email || profile?.email || "",
       credits: profile?.credits ?? 0,
     },
     generations: generations || [],
+    orders: orders || [],
   });
 }
