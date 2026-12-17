@@ -76,3 +76,25 @@
   2. 切换为 `Proxied`（橙云）后，由于主域名 `8i8i.top` 的全局 SSL 模式为 `Flexible`，Cloudflare 用 HTTP 回源找 Vercel，而 Vercel 强制 308 跳转回 HTTPS，导致浏览器报 **`ERR_TOO_MANY_REDIRECTS`** 死循环。
 - **最终解法（零副作用）**：不改全局 `Flexible`（保护主域名下其他历史业务子域名），在 Cloudflare `Rules → Configuration Rules` 新建规则 `imgtest-ssl-full`：匹配 `(http.host eq "imgtest.8i8i.top")`，动作设 **`SSL = Full`**。
 - **验证结果**：`GET https://imgtest.8i8i.top/`（`redirect: manual`）直接返回 **HTTP `200`**（零重定向），`POST /api/generate` 伪造 Token 返回 **HTTP `403 TURNSTILE_FAILED`**。
+
+---
+
+## 阶段 3.5：Google OAuth 一键登录配置
+
+### 踩坑 3.5-1：新版 Google Auth Platform “发布应用”按钮默认置灰（disabled）
+- **现象**：初始化完 4 步 Google Auth Platform 后，立刻进入 `受众群体（Audience）` 点击 `发布应用`，发现按钮是禁用状态。
+- **根因**：新版 Google Cloud 要求必须先在 `品牌（Branding）` 页面填写至少“应用首页”等信息并保存，且创建 OAuth 客户端后，“发布应用”按钮才会解锁。
+- **最终解法**：先创建 Web OAuth 客户端 → 在 `品牌` 补齐应用首页（`https://imgtest.8i8i.top`）、隐私与条款链接并保存 → 再回到 `受众群体` 点 `发布应用` → `确认`，即刻生效（仅申请基础 `email/profile` 权限无需人工审核）。
+
+### 避坑 3.5-2：Google OAuth Client Secret 仅在创建弹窗显示一次
+- **风险**：新版 Google Auth Platform 创建客户端弹窗明确提示“关闭此对话框后，您将无法再查看或下载客户端密钥”。
+- **解法**：创建成功后**在关闭弹窗前**直接把 Client ID 与 Client Secret 写入 Supabase `Auth → Providers → Google`（注意新版 Supabase 的 Client IDs 控件是 `textarea[name="EXTERNAL_GOOGLE_CLIENT_ID"]`，支持逗号分隔多客户端），保存并确认列表变为 `ENABLED` 后再关弹窗。
+
+---
+
+## 阶段 4：双支付通道（Creem + Dodo Payments）
+
+### 避坑 4-1：MoR 收款平台“居住国家/地区”必须如实填写（有港卡也不要乱选 Hong Kong）
+- **常见误区**：部分个人出海开发者拥有香港银行卡，注册 Creem / Dodo 时误以为要把“居住国家/地区”选成 `Hong Kong` 或 `United States`。
+- **风险**：注册地区绑定的是**商户主体身份与税籍（KYC 证件 + W-8BEN 税务表）**，后续开通 Live 收款审核时若无法提供香港身份证/香港公司 BR 或美国 SSN/EIN，会直接卡死或封号。
+- **正确做法**：大陆个人身份如实选 **`China`**；提现收款账户（Payout）是独立配置，可通过同名香港银行卡或 Payoneer / Wise 中转。测试阶段全程走 **Test Mode 沙箱**，无需绑卡或上传证件。

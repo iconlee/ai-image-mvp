@@ -103,7 +103,58 @@
 
 ---
 
-## 阶段 4 ~ 阶段 6（待推进）
-* **阶段 4**：Creem + Dodo Payments 双支付通道沙箱与 Webhook 幂等加积分
+## 阶段 3.5：Google 一键登录 OAuth 配置与公网验收
+
+### 3.5.1 配置 Supabase 回调白名单（URL Configuration）
+* **入口**：Supabase 左侧 `Authentication` → `URL Configuration`
+* **配置**：
+  * `Site URL`：`https://imgtest.8i8i.top`
+  * `Redirect URLs`：`https://imgtest.8i8i.top/auth/callback`、`http://localhost:3010/auth/callback`
+
+![Supabase URL Configuration 回调白名单](screenshots/s3_07_supabase_url_config.png)
+
+### 3.5.2 在 Google Cloud 创建 OAuth Web 客户端并发布应用
+* **入口**：Google Cloud Console → `API 和服务` → `OAuth 权限请求页面（Google Auth Platform）`
+* **步骤**：
+  1. 在 `概览` 点击 `开始` 初始化 4 步项目配置（应用名称 `AI Image MVP`、受众群体选 **`外部`**、支持与联系邮箱 `iconlee28@gmail.com`）。
+  2. 进入 `客户端` → `创建 OAuth 客户端 ID`，应用类型选 **`Web 应用`**，填入：
+     * **已获授权的 JavaScript 来源**：`https://imgtest.8i8i.top`
+     * **已获授权的重定向 URI**：`https://zigcjjrjfksiltvkhmhw.supabase.co/auth/v1/callback`
+  3. 创建后弹窗仅显示一次 **Client Secret**，立即复制到 Supabase（切勿截图或写入 Git）。
+  4. 进入 `品牌` 补齐应用首页（`https://imgtest.8i8i.top`）、隐私与条款链接并保存；再进入 `受众群体` 点击 **`发布应用`** → `确认`（仅使用基础 email/profile 权限，无需审核，发布后任意 Google 用户均可登录）。
+
+![Google Cloud 创建 OAuth Web 客户端配置（无密钥留痕）](screenshots/s3_10_gcp_oauth.png)
+
+### 3.5.3 在 Supabase 启用 Google Provider
+* **入口**：Supabase `Authentication` → `Sign In / Providers` → 展开 **`Google`**
+* **配置**：打开 `Enable Sign in with Google` 开关，填入 Google `Client ID`（`690496026550-...apps.googleusercontent.com`）与 `Client Secret` 后点击 `Save`，列表状态变为 **`ENABLED`**。
+
+![Supabase Google Provider 启用成功](screenshots/s3_11_supabase_google_enabled.png)
+
+### 3.5.4 公网生产域名 Google 一键登录端到端验收
+1. 访问 `https://imgtest.8i8i.top`，点击右上角 `登录 / 注册（送 3 积分）`，弹出三合一登录框（Google + GitHub + 邮箱密码）：
+
+![公网三合一登录弹窗](screenshots/s3_12_prod_3in1_modal.png)
+
+2. 点击 **`使用 Google 账号继续`** → 选择 `iconlee28@gmail.com` 授权 → 自动经 Supabase 回调 `https://imgtest.8i8i.top/auth/callback` 回到首页，触发器自动建档并赠送 **3 积分**（`/api/me` 返回 HTTP `200`，右上角显示 `积分：3 · iconlee28@gmail.com`）：
+
+![公网 Google 一键登录成功并自动发放 3 积分](screenshots/s3_13_prod_google_logged_in.png)
+
+---
+
+## 阶段 4：双支付通道闭环（Creem + Dodo Payments 沙箱）
+
+### 4.1 注册与建店（MoR 个人出海选真实居住地 China）
+* 两家均使用 Google 账号（`iconlee28@gmail.com`）一键注册；
+* 商店/企业名称填 `AI Image MVP`，网站 URL 填 `https://imgtest.8i8i.top`，产品类别选 **生成式人工智能 / SaaS·AI**，**居住国家/地区如实选 `China`**（与个人 KYC 证件和税务表保持一致；即使持有香港银行卡用于后续提现，注册居住地仍需如实选 `China`）。
+
+![Creem 商店后台建店完成](screenshots/s4_01_creem_dashboard.png)
+
+![Dodo Payments 沙箱引导完成](screenshots/s4_02_dodo_dashboard.png)
+
+---
+
+## 阶段 4.2 ~ 阶段 6（推进中）
+* **阶段 4.2**：获取 Creem / Dodo Test Mode API Key & Webhook Secret，实现统一 `PaymentProvider`、定价结账页与双 Webhook 幂等加积分
 * **阶段 5**：合规页（Privacy/Terms/Refund）+ Resend 邮件 + 基础 SEO 与统计
 * **阶段 6**：全链路终验与踩坑复盘定稿

@@ -3,7 +3,7 @@
 - **项目目录**：`D:\dev\ai-image-mvp`（完全独立于 `D:\dev\myframe8`，不污染主仓）
 - **GitHub 账号**：`23368266@qq.com`
 - **创建时间**：2026-12-14
-- **当前状态**：`阶段 3 已公网验收通过；阶段 3.5（Google + GitHub + 邮箱三合一 OAuth 登录）进行中，已交接至机器 240（/Users/codex/dev/ai-image-mvp）继续推进`
+- **当前状态**：`阶段 3.5（Google 一键登录 OAuth）已公网实测通过；Creem 与 Dodo Payments 均已完成注册建店，正式进入阶段 4（双支付通道沙箱代码与 Webhook 联调）`
 - **GitHub 仓库**：`https://github.com/iconlee/ai-image-mvp`（私有库，`main` 分支）
 - **测试域名**：`imgtest.8i8i.top`
 - **配套图文手册**：`docs/guide_full_loop_with_screenshots.md`（截图目录 `docs/screenshots/`）
@@ -57,13 +57,13 @@
 - [x] 在 Cloudflare 开通 **Turnstile** 获取 Site Key / Secret Key，前端嵌入校验组件（含提交后自动重置防重复），后端 `/api/generate` 强制向 Cloudflare 验签 Token
 - [x] **验收**：通过 `https://imgtest.8i8i.top` 公网 HTTPS 正常访问并渲染 Turnstile 组件；伪造 Turnstile Token 请求 `/api/generate` 返回 HTTP `403 TURNSTILE_FAILED` 拦截；已沉淀阶段 3 图文手册与 4 条真实踩坑记录
 
-### 阶段 3.5：Google + GitHub + 邮箱三合一登录（当前断点，交接至 240 继续）
+### 阶段 3.5：Google + GitHub + 邮箱三合一登录（Google 已公网验收通过）
 - [x] 前端登录弹框新增 Google / GitHub 一键 OAuth 按钮（保留邮箱密码登录），已提交并自动部署至 Vercel（commit `c130e79`）
 - [x] Supabase `Auth -> URL Configuration` 配置 `Site URL = https://imgtest.8i8i.top`，添加 Redirect URLs `https://imgtest.8i8i.top/auth/callback` 与 `http://localhost:3010/auth/callback`（已截图 `docs/screenshots/s3_07_supabase_url_config.png`）
-- [x] 创建 GitHub OAuth App `AI Image MVP`（App ID `4117995`，地址 `https://github.com/settings/applications/4117995`，Client ID 前缀 `Ov23librzl`，Callback URL `https://zigcjjrjfksiltvkhmhw.supabase.co/auth/v1/callback`，已截图 `docs/screenshots/s3_08_github_oauth_app.png`）
-- [ ] **待完成 1（GitHub Provider）**：在 GitHub OAuth App `4117995` 完成 sudo 验证生成 Client Secret → 填入 Supabase `Auth -> Providers -> GitHub` 并启用保存 → 脱敏截图 `s3_09_supabase_github_enabled.png`
-- [ ] **待完成 2（Google Provider）**：在 Google Cloud Console 创建/选择项目 → 配置 External OAuth 同意屏幕并发布（仅基础 email/profile 无需审核）→ 创建 Web 应用 OAuth 客户端（Authorized JS Origin：`https://imgtest.8i8i.top`，Redirect URI：`https://zigcjjrjfksiltvkhmhw.supabase.co/auth/v1/callback`）→ 脱敏截图 `s3_10_gcp_oauth.png` → 填入 Supabase `Auth -> Providers -> Google` 并启用保存 → 脱敏截图 `s3_11_supabase_google_enabled.png`
-- [ ] **待完成 3（线上验收与文档更新）**：在 `https://imgtest.8i8i.top` 验证 Google + GitHub + 邮箱三合一登录流（截图 `s3_12_prod_3in1_login.png`），同步更新 `docs/guide_full_loop_with_screenshots.md` 与 `docs/pitfalls_log.md`
+- [x] 在 Google Cloud Console 完成 Google Auth Platform 初始化、创建 Web 应用 OAuth 客户端（`690496026550-...apps.googleusercontent.com`，Authorized JS Origin `https://imgtest.8i8i.top`，Redirect URI `https://zigcjjrjfksiltvkhmhw.supabase.co/auth/v1/callback`）、补齐品牌页并点击 **发布应用**（已截图 `docs/screenshots/s3_10_gcp_oauth.png`）
+- [x] 在 Supabase `Auth -> Providers -> Google` 填入凭证并启用保存，确认状态为 `ENABLED`（已截图 `docs/screenshots/s3_11_supabase_google_enabled.png`）
+- [x] **公网验收**：在 `https://imgtest.8i8i.top` 点击 Google 一键登录 → `iconlee28@gmail.com` 授权 → 自动回调登录并建档赠送 **3 积分**（`/api/me` 返回 `200`，已截图 `s3_12_prod_3in1_modal.png`、`s3_13_prod_google_logged_in.png`，并更新图文手册与踩坑记录）
+- [ ] *可选补充（GitHub Provider）*：GitHub OAuth App `4117995` 已建好，后续随时完成 sudo 验证生成 Secret 填入 Supabase 即可启用
 
 ### 阶段 4：双支付通道闭环（Creem + Dodo Payments 沙箱）
 - [ ] 注册并获取 **Creem (Test Mode)** 与 **Dodo Payments (Test Mode)** 的 API Key 与 Webhook Secret
