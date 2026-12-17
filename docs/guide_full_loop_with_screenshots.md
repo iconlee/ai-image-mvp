@@ -154,7 +154,47 @@
 
 ---
 
-## 阶段 4.2 ~ 阶段 6（推进中）
-* **阶段 4.2**：获取 Creem / Dodo Test Mode API Key & Webhook Secret，实现统一 `PaymentProvider`、定价结账页与双 Webhook 幂等加积分
-* **阶段 5**：合规页（Privacy/Terms/Refund）+ Resend 邮件 + 基础 SEO 与统计
-* **阶段 6**：全链路终验与踩坑复盘定稿
+### 4.2 Creem Test Mode 商品、API Key 与 Webhook 配置
+1. **切换测试模式**：点击 Creem 左侧左下角 **`测试模式`** 开关进入 `[测试] Creem` 沙箱。
+2. **创建测试商品**：在 `产品` → `New product` 选 **`简单产品`**，名称 `50 Credits Pack`、价格 `5` USD、成功回跳地址 `https://imgtest.8i8i.top/?payment=success&provider=creem`，拿到商品 ID **`prod_2UtNWFz6lzYptJLmk7Bqv3`**。
+
+![Creem 沙箱测试商品创建成功](screenshots/s4_03_creem_product.png)
+
+3. **获取测试密钥与配置 Webhook**：
+   * 在 `设置` → `API密钥` 新建 `ai-image-mvp-test`（`creem_test_...`）；
+   * 在 `设置` → `网络钩子` 新建 `ai-image-mvp-webhook`，端点填 **`https://imgtest.8i8i.top/api/webhooks/creem`**，获取签名密钥 `whsec_...` 后隐藏。
+   * 将 `CREEM_API_KEY`、`CREEM_API_BASE_URL=https://test-api.creem.io`、`CREEM_PRODUCT_ID_50`、`CREEM_WEBHOOK_SECRET` 导入本机 `.env.local` 与 Vercel 生产环境变量。
+
+![Creem Webhook 端点配置完成（签名密钥脱敏隐藏）](screenshots/s4_05_creem_webhook.png)
+
+### 4.3 双支付代码架构与公网端到端实测
+* **统一抽象**：`src/lib/payment/index.ts` 同时封装 Creem 与 Dodo Payments 两个通道（Dodo 待开启手机 2FA 获取 3 个环境变量后即可零改代码热激活）；
+* **双独立验签接口**：`/api/webhooks/creem`（HMAC-SHA256 `creem-signature`）与 `/api/webhooks/dodo`（Standard Webhooks `v1,<base64>`），统一调用 Supabase `grant_order_credits` RPC 按 `external_order_id` 幂等去重加积分；
+* **公网实测结果**：
+  1. 伪造签名请求 `/api/webhooks/creem` 与 `/api/webhooks/dodo` 均返回 **HTTP `401 INVALID_SIGNATURE`**；
+  2. 带真实签名的 `checkout.completed` 回调连发 2 次同一订单 `ord_e2e_idempotency_001`：第 1 次 `applied: true` 积分 **`3 -> 53`**，第 2 次重放 `applied: false` 积分保持 **`53`**（零重复加分）；
+  3. 公网首页实时展示 **`积分：53`**、充值订单记录与合规页脚：
+
+![公网首页实时显示 53 积分、Webhook 幂等入库订单与合规页脚](screenshots/s4_06_prod_credits_orders_footer.png)
+
+  4. 点击顶栏 **`充值积分 (+50)`** 打开双支付弹窗 → 点击 **`使用 Creem 沙箱支付`** 实时调用 `/api/checkout` 并跳转至真实 Creem 沙箱收银台：
+
+![公网双支付通道充值弹窗](screenshots/s4_07_prod_pricing_modal.png)
+
+![实时创建的 Creem 沙箱收银台页面](screenshots/s4_08_creem_sandbox_checkout.png)
+
+---
+
+## 阶段 5：合规页面与基础 SEO（已完成主体，待补 Resend 邮件）
+* 已上线海外 MoR 支付审核必查四件套并公网验证全部返回 **HTTP `200`**：
+  * `/privacy`（Privacy Policy）
+  * `/terms`（Terms of Service）
+  * `/refund`（Refund Policy，7 天未使用积分全额退款条款）
+  * 页脚真实联系邮箱：`iconlee28@gmail.com`
+* 已上线基础 SEO 文件并验证 **HTTP `200`**：`/robots.txt`、`/sitemap.xml` 及 `layout.tsx` OpenGraph / Twitter Meta 标签。
+
+---
+
+## 剩余可选收尾项
+* **Dodo Payments 第二通道热激活**：在 Dodo 后台完成手机 2FA 验证后获取 `DODO_API_KEY` / `DODO_WEBHOOK_SECRET` / `DODO_PRODUCT_ID_50` 填入 Vercel 即可自动启用（代码已就绪）。
+* **阶段 5 扩展**：接入 Resend 支付确认邮件 + Cloudflare Web Analytics。

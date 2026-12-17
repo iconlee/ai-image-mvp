@@ -98,3 +98,11 @@
 - **常见误区**：部分个人出海开发者拥有香港银行卡，注册 Creem / Dodo 时误以为要把“居住国家/地区”选成 `Hong Kong` 或 `United States`。
 - **风险**：注册地区绑定的是**商户主体身份与税籍（KYC 证件 + W-8BEN 税务表）**，后续开通 Live 收款审核时若无法提供香港身份证/香港公司 BR 或美国 SSN/EIN，会直接卡死或封号。
 - **正确做法**：大陆个人身份如实选 **`China`**；提现收款账户（Payout）是独立配置，可通过同名香港银行卡或 Payoneer / Wise 中转。测试阶段全程走 **Test Mode 沙箱**，无需绑卡或上传证件。
+
+### 踩坑 4-2：Dodo Payments 创建 API Key 强制开启 2FA 双重验证
+- **现象**：在 Dodo Payments 测试模式点击 `创建 API 密钥` 时，系统拦截并弹出“设置双重身份验证以继续”（需邮箱 6 位验证码 + Authenticator 手机扫码 + 保存恢复码）。
+- **解法与架构优势**：正因为本项目采用双支付通道解耦抽象（`src/lib/payment/index.ts`），Creem 无需手机 2FA 即可立刻拿到 Test API Key + Webhook Secret 跑通整套支付闭环；Dodo 的后端 Adapter、结账接口与 Standard Webhooks 验签已同步部署上线，后续完成手机 2FA 补齐 3 个 Vercel 环境变量即可零改代码热激活。
+
+### 避坑 4-3：Webhook 验签必须使用原始字符串 `request.text()` 且配合数据库唯一索引幂等
+- **风险**：若用 `await req.json()` 再 `JSON.stringify()` 验签，字段顺序或空格变化会导致 HMAC 签名永远校验失败；若未对 `external_order_id` 做数据库唯一约束，支付平台超时重试 Webhook 会导致用户被重复加分。
+- **解法**：路由第一行用 `const rawBody = await req.text()` 配合 `crypto.timingSafeEqual` 验签，验签通过后再 `JSON.parse`，并调用 Supabase `grant_order_credits` RPC（`on conflict (external_order_id) do nothing`）保证同订单重放 N 次仅加 1 次积分。
