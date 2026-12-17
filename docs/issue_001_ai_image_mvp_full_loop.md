@@ -76,7 +76,8 @@
 ### 阶段 5：合规页面、事务邮件与基础 SEO/监控
 - [x] 补齐海外支付审核必查四件套并公网验通 HTTP `200`：`/privacy`、`/terms`、`/refund`、页脚联系邮箱 `iconlee28@gmail.com`
 - [x] 补齐 `/robots.txt`、`/sitemap.xml` 与 `layout.tsx` OpenGraph / Twitter Meta 标签（公网全部返回 HTTP `200`）
-- [ ] 接入 **Resend**（绑定域名发信），支付成功后自动发送充值确认邮件 + 开启 Cloudflare Web Analytics
+- [x] 开通 **Cloudflare Web Analytics**（`imgtest.8i8i.top` Token `4adcc50bd4f64ec883eb630ecd99ccb4`，已嵌入 `layout.tsx` 并截图 `s5_01_cloudflare_analytics.png`）
+- [x] 实现 **`PAYMENT_MODE=test|live`** 服务端沙箱/正式切换与前端模式徽章，并封装 **Resend** 支付确认邮件模块（`src/lib/email/resend.ts`）接入双 Webhook（填入 `RESEND_API_KEY` 至 Vercel 即刻热激活）
 
 ### 阶段 6：全链路端到端实测与踩坑复盘定稿
 - [ ] 走完完整用户旅程：自定义域名访问 → Turnstile 校验 → 注册领 3 积分 → 生图扣分 → 积分耗尽触发付费墙 → Creem/Dodo 双通道沙箱充值 → 自动加分 → 再次生图

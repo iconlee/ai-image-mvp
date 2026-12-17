@@ -185,16 +185,24 @@
 
 ---
 
-## 阶段 5：合规页面与基础 SEO（已完成主体，待补 Resend 邮件）
-* 已上线海外 MoR 支付审核必查四件套并公网验证全部返回 **HTTP `200`**：
+## 阶段 5：合规页面、基础 SEO、Cloudflare Analytics 与 Resend 事务邮件
+* **海外 MoR 支付审核必查四件套**（公网全部验证 HTTP `200`）：
   * `/privacy`（Privacy Policy）
   * `/terms`（Terms of Service）
   * `/refund`（Refund Policy，7 天未使用积分全额退款条款）
   * 页脚真实联系邮箱：`iconlee28@gmail.com`
-* 已上线基础 SEO 文件并验证 **HTTP `200`**：`/robots.txt`、`/sitemap.xml` 及 `layout.tsx` OpenGraph / Twitter Meta 标签。
+* **基础 SEO**（公网验证 HTTP `200`）：`/robots.txt`、`/sitemap.xml` 及 `layout.tsx` OpenGraph / Twitter Meta 标签。
+* **Cloudflare Web Analytics（无 Cookie 免费流量统计）**：
+  * 入口：Cloudflare 左侧 `Analytics` → `Web analytics` → `Add a site` → 添加 `imgtest.8i8i.top` 获取专属 Token `4adcc50bd4f64ec883eb630ecd99ccb4`，并在 `src/app/layout.tsx` 嵌入官方 `beacon.min.js` 探针。
+
+![Cloudflare Web Analytics 站点创建完成](screenshots/s5_01_cloudflare_analytics.png)
+
+* **沙箱/正式一键环境变量切换 + Resend 支付确认邮件**：
+  * 服务端统一读取 `PAYMENT_MODE=test|live`（默认 `test`），自动切换 Creem / Dodo 的 Test/Live API 域名，并同步在充值弹窗展示“沙箱测试模式 · 不扣真钱”或“正式收款模式”徽章；未来过完 KYC 只需在 Vercel 改 `PAYMENT_MODE=live` 并换正式密钥即可 10 秒切正式收款，零改代码。
+  * 已封装 `src/lib/email/resend.ts` 并接入 `/api/webhooks/creem` 与 `/api/webhooks/dodo`：仅在首次入账成功（`applied=true`）时发送双语充值收据邮件（重放幂等时不重复发信）；填入 `RESEND_API_KEY` 到 Vercel 环境变量即可热激活。
 
 ---
 
-## 剩余可选收尾项
-* **Dodo Payments 第二通道热激活**：在 Dodo 后台完成手机 2FA 验证后获取 `DODO_API_KEY` / `DODO_WEBHOOK_SECRET` / `DODO_PRODUCT_ID_50` 填入 Vercel 即可自动启用（代码已就绪）。
-* **阶段 5 扩展**：接入 Resend 支付确认邮件 + Cloudflare Web Analytics。
+## 仅剩 2 项外部账号凭证热激活（代码已 100% 就绪）
+1. **Dodo Payments 第二支付通道**：在 Ego Lite 的 Dodo 后台完成手机 2FA 扫码后，将 `DODO_API_KEY`、`DODO_WEBHOOK_SECRET`、`DODO_PRODUCT_ID_50` 填入 Vercel 即可自动亮起。
+2. **Resend 发信密钥**：在 Ego Lite 的 Resend 页面登录拿到 `RESEND_API_KEY` 填入 Vercel 即可自动触发真实收据邮件。

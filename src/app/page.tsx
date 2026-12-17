@@ -65,6 +65,7 @@ export default function HomePage() {
   // 阶段 2/4：用户登录、积分、双支付通道与订单状态
   const [supabaseConfigured, setSupabaseConfigured] = useState(false);
   const [paymentProviders, setPaymentProviders] = useState({ creem: false, dodo: false });
+  const [paymentMode, setPaymentMode] = useState<"test" | "live">("test");
   const [user, setUser] = useState<UserProfile | null>(null);
   const [generations, setGenerations] = useState<GenerationItem[]>([]);
   const [orders, setOrders] = useState<OrderItem[]>([]);
@@ -88,6 +89,9 @@ export default function HomePage() {
         setSupabaseConfigured(Boolean(data.supabaseConfigured));
         if (data.paymentProviders) {
           setPaymentProviders(data.paymentProviders);
+        }
+        if (data.paymentMode === "live" || data.paymentMode === "test") {
+          setPaymentMode(data.paymentMode);
         }
         setUser(data.user || null);
         setGenerations(data.generations || []);
@@ -502,7 +506,18 @@ export default function HomePage() {
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-base font-semibold text-gray-900">充值积分（沙箱测试闭环）</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-gray-900">充值积分</h2>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full font-medium border ${
+                    paymentMode === "live"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-amber-50 text-amber-800 border-amber-200"
+                  }`}
+                >
+                  {paymentMode === "live" ? "正式收款模式" : "沙箱测试模式 · 不扣真钱"}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowPricingModal(false)}
@@ -517,7 +532,7 @@ export default function HomePage() {
                 <span className="text-xl font-bold text-indigo-700">$5.00</span>
               </div>
               <p className="text-xs text-gray-600 mt-1">
-                一次性购买 50 积分（约可生成 50 张 AI 图片），支付回调 Webhook 验签通过后自动幂等入账。
+                一次性购买 50 积分（约可生成 50 张 AI 图片），支付回调 Webhook 验签通过后自动幂等入账并发送确认邮件。
               </p>
             </div>
 
@@ -531,7 +546,9 @@ export default function HomePage() {
                 {checkoutLoading === "creem"
                   ? "正在创建 Creem 结账会话..."
                   : paymentProviders.creem
-                    ? "使用 Creem 沙箱支付 ($5 / +50 积分)"
+                    ? paymentMode === "live"
+                      ? "使用 Creem 支付 ($5 / +50 积分)"
+                      : "使用 Creem 沙箱支付 ($5 / +50 积分)"
                     : "Creem 通道未配置"}
               </button>
 
@@ -544,7 +561,9 @@ export default function HomePage() {
                 {checkoutLoading === "dodo"
                   ? "正在创建 Dodo 结账会话..."
                   : paymentProviders.dodo
-                    ? "使用 Dodo Payments 沙箱支付 ($5 / +50 积分)"
+                    ? paymentMode === "live"
+                      ? "使用 Dodo Payments 支付 ($5 / +50 积分)"
+                      : "使用 Dodo Payments 沙箱支付 ($5 / +50 积分)"
                     : "Dodo Payments 通道待开启 2FA 密钥后自动启用"}
               </button>
             </div>

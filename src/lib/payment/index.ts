@@ -1,6 +1,14 @@
 import crypto from "node:crypto";
 
 export type PaymentProviderName = "creem" | "dodo";
+export type PaymentMode = "test" | "live";
+
+/**
+ * 读取服务端支付模式环境变量（默认 test 沙箱，切正式收款只需将 PAYMENT_MODE 设为 live）
+ */
+export function getPaymentMode(): PaymentMode {
+  return process.env.PAYMENT_MODE?.trim().toLowerCase() === "live" ? "live" : "test";
+}
 
 export interface CreditPack {
   id: string;
@@ -61,7 +69,8 @@ export async function createCheckoutSession(params: {
   if (params.provider === "creem") {
     const apiKey = process.env.CREEM_API_KEY;
     const productId = process.env.CREEM_PRODUCT_ID_50;
-    const baseUrl = (process.env.CREEM_API_BASE_URL || "https://test-api.creem.io").replace(/\/$/, "");
+    const defaultCreemBase = getPaymentMode() === "live" ? "https://api.creem.io" : "https://test-api.creem.io";
+    const baseUrl = (process.env.CREEM_API_BASE_URL || defaultCreemBase).replace(/\/$/, "");
     if (!apiKey || !productId) {
       throw new Error("Creem 支付通道尚未配置 CREEM_API_KEY 或 CREEM_PRODUCT_ID_50");
     }
@@ -96,7 +105,8 @@ export async function createCheckoutSession(params: {
   if (params.provider === "dodo") {
     const apiKey = process.env.DODO_API_KEY;
     const productId = process.env.DODO_PRODUCT_ID_50;
-    const baseUrl = (process.env.DODO_API_BASE_URL || "https://test.dodopayments.com").replace(/\/$/, "");
+    const defaultDodoBase = getPaymentMode() === "live" ? "https://live.dodopayments.com" : "https://test.dodopayments.com";
+    const baseUrl = (process.env.DODO_API_BASE_URL || defaultDodoBase).replace(/\/$/, "");
     if (!apiKey || !productId) {
       throw new Error("Dodo Payments 通道尚未配置 DODO_API_KEY 或 DODO_PRODUCT_ID_50");
     }

@@ -1,19 +1,21 @@
 import { NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
-import { getPaymentProviderStatus } from "@/lib/payment";
+import { getPaymentMode, getPaymentProviderStatus } from "@/lib/payment";
 
 export async function GET() {
   const supabase = await createServerSupabase();
   const admin = createAdminSupabase();
 
   const paymentProviders = getPaymentProviderStatus();
+  const paymentMode = getPaymentMode();
 
   if (!supabase || !admin) {
     return NextResponse.json({
       ok: true,
       supabaseConfigured: false,
       paymentProviders,
+      paymentMode,
       user: null,
       generations: [],
       orders: [],
@@ -29,6 +31,7 @@ export async function GET() {
       ok: true,
       supabaseConfigured: true,
       paymentProviders,
+      paymentMode,
       user: null,
       generations: [],
       orders: [],
@@ -69,6 +72,7 @@ export async function GET() {
     ok: true,
     supabaseConfigured: true,
     paymentProviders,
+    paymentMode,
     user: {
       id: user.id,
       email: user.email || profile?.email || "",

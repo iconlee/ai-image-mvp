@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { normalizeCreemWebhook, verifyCreemSignature } from "@/lib/payment";
+import { sendPaymentReceiptEmail } from "@/lib/email/resend";
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
@@ -51,12 +52,34 @@ export async function POST(req: NextRequest) {
   }
 
   const row = Array.isArray(data) ? data[0] : data;
+  const applied = Boolean(row?.applied);
+  const newCredits = Number(row?.new_credits ?? 0);
+
+  // 3. 仅首次入账成功时发送 Resend 充值确认邮件（重放幂等时不重复发信）
+  let emailResult: { sent: boolean; id?: string; reason?: string } = { sent: false, reason: "REPLAY_SKIPPED" };
+  if (applied) {
+    const { data: profile } = await admin.from("profiles").select("email").eq("id", evt.userId).maybeSingle();
+    if (profile?.email) {
+      emailResult = await sendPaymentReceiptEmail({
+        to: profile.email,
+        provider: "creem",
+        externalOrderId: evt.externalOrderId,
+        creditsAdded: evt.creditsAdded,
+        newCredits,
+        amountCents: evt.amountCents,
+        currency: evt.currency,
+      });
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     provider: "creem",
     eventType: evt.eventType,
     externalOrderId: evt.externalOrderId,
-    applied: Boolean(row?.applied),
-    newCredits: Number(row?.new_credits ?? 0),
+    applied,
+    newCredits,
+    emailSent: emailResult.sent,
+    emailReason: emailResult.reason,
   });
 }
