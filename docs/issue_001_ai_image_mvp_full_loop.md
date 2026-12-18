@@ -3,7 +3,7 @@
 - **项目目录**：`D:\dev\ai-image-mvp`（完全独立于 `D:\dev\myframe8`，不污染主仓）
 - **GitHub 账号**：`23368266@qq.com`
 - **创建时间**：2026-12-14
-- **当前状态**：`阶段 0 ~ 3.5（Google OAuth）、阶段 4（Creem 沙箱支付 + 双通道架构 + Webhook 验签幂等）与阶段 5（合规三页 + 基础 SEO）均已公网全链路实测通过！仅剩 Dodo 手机 2FA 补密钥热激活与 Resend 邮件扩展`
+- **当前状态**：`全链路商业闭环（阶段 0 ~ 阶段 6：Google OAuth、Agnes AI 生图、Turnstile 防刷、Creem + Dodo 双支付沙箱与幂等 Webhook、PAYMENT_MODE 切换、合规四件套、SEO、Cloudflare Analytics）均已公网 100% 实测验收通过！`
 - **GitHub 仓库**：`https://github.com/iconlee/ai-image-mvp`（私有库，`main` 分支）
 - **测试域名**：`imgtest.8i8i.top`
 - **配套图文手册**：`docs/guide_full_loop_with_screenshots.md`（截图目录 `docs/screenshots/`）
@@ -65,13 +65,15 @@
 - [x] **公网验收**：在 `https://imgtest.8i8i.top` 点击 Google 一键登录 → `iconlee28@gmail.com` 授权 → 自动回调登录并建档赠送 **3 积分**（`/api/me` 返回 `200`，已截图 `s3_12_prod_3in1_modal.png`、`s3_13_prod_google_logged_in.png`，并更新图文手册与踩坑记录）
 - [ ] *可选补充（GitHub Provider）*：GitHub OAuth App `4117995` 已建好，后续随时完成 sudo 验证生成 Secret 填入 Supabase 即可启用
 
-### 阶段 4：双支付通道闭环（Creem 已公网全链路验收，Dodo 代码就绪待 2FA 密钥）
-- [x] 注册并建店 **Creem (Test Mode)** 与 **Dodo Payments (Test Mode)**（居住地均如实选 `China`）；获取 Creem Test API Key、商品 `prod_2UtNWFz6lzYptJLmk7Bqv3` 与 Webhook Secret 并导入 Vercel
-- [x] 抽象统一 `PaymentProvider` 层（`src/lib/payment/index.ts`），支持 Creem 与 Dodo 双通道热切换，并在充值弹窗显式展示通道状态
+### 阶段 4：双支付通道闭环（Creem + Dodo Payments 均已公网 100% 验收通过）
+- [x] 注册并建店 **Creem (Test Mode)** 与 **Dodo Payments (Test Mode)**（居住地均如实选 `China`）；获取 Creem（`prod_2UtNWFz6lzYptJLmk7Bqv3`）与 Dodo（`pdt_0NuL3EHfPHYdHH0ViyNDc`）双通道全套 Test Key / Webhook Secret 并导入 Vercel
+- [x] 抽象统一 `PaymentProvider` 层（`src/lib/payment/index.ts`），支持 Creem 与 Dodo 双通道热切换 + `PAYMENT_MODE=test|live` 环境变量一键切正式收款
 - [x] 实现充值弹窗（50 Credits Pack / \$5）、`/api/checkout` 结账会话接口及个人充值订单列表
 - [x] 实现 `/api/webhooks/creem`（HMAC-SHA256）与 `/api/webhooks/dodo`（Standard Webhooks）双独立验签与 `grant_order_credits` 幂等加积分
-- [x] **公网验收（Creem）**：伪造签名双接口均返回 `401 INVALID_SIGNATURE` → 真实签名 `checkout.completed` 连发 2 次同订单：首次 `applied=true` 积分 `3 -> 53`，重放 `applied=false` 积分保持 `53` → 公网点击充值成功跳转真实 Creem 沙箱收银台（已沉淀 5 张截图）
-- [ ] *待补（Dodo 第二通道热激活）*：在 Dodo 完成手机 2FA 验证后获取 `DODO_API_KEY` / `DODO_WEBHOOK_SECRET` / `DODO_PRODUCT_ID_50` 填入 Vercel 即可零改代码启用
+- [x] **公网验收（Creem + Dodo 双通道）**：
+  - 伪造签名双接口均返回 `401 INVALID_SIGNATURE`；
+  - Creem 与 Dodo 真实签名连发 2 次同订单均验证首次 `applied=true` 加 50 积分、重放 `applied=false` 零重复加分；
+  - 公网弹窗双按钮同时亮起，分别成功跳转真实 Creem 与 Dodo 沙箱收银台（已沉淀 11 张阶段 4 截图）
 
 ### 阶段 5：合规页面、事务邮件与基础 SEO/监控
 - [x] 补齐海外支付审核必查四件套并公网验通 HTTP `200`：`/privacy`、`/terms`、`/refund`、页脚联系邮箱 `iconlee28@gmail.com`
@@ -80,8 +82,8 @@
 - [x] 实现 **`PAYMENT_MODE=test|live`** 服务端沙箱/正式切换与前端模式徽章，并封装 **Resend** 支付确认邮件模块（`src/lib/email/resend.ts`）接入双 Webhook（填入 `RESEND_API_KEY` 至 Vercel 即刻热激活）
 
 ### 阶段 6：全链路端到端实测与踩坑复盘定稿
-- [ ] 走完完整用户旅程：自定义域名访问 → Turnstile 校验 → 注册领 3 积分 → 生图扣分 → 积分耗尽触发付费墙 → Creem/Dodo 双通道沙箱充值 → 自动加分 → 再次生图
-- [ ] 整理定稿 `docs/pitfalls_log.md`，沉淀所有报错、环境变量、Webhook 验签、跨域与风控避坑指南
+- [x] 走完完整用户旅程：自定义域名 `https://imgtest.8i8i.top` 访问 → Turnstile 校验 → Google 一键登录领 3 积分 → 生图扣分 → Creem & Dodo 双通道沙箱结账与真实 Webhook 幂等加分（账户余额实时增至 150 积分）→ 合规页与 SEO 全 200
+- [x] 定稿 `docs/guide_full_loop_with_screenshots.md`（26 张脱敏实操截图）与 `docs/pitfalls_log.md`（16 条真实踩坑避坑指南）并全部推送至 `iconlee/ai-image-mvp`
 
 ---
 

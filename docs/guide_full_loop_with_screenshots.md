@@ -183,6 +183,24 @@
 
 ![实时创建的 Creem 沙箱收银台页面](screenshots/s4_08_creem_sandbox_checkout.png)
 
+### 4.4 Dodo Payments 第二支付通道热激活与双通道全链路验收
+1. **开启 2FA 与 Test Mode API Key**：在 Dodo 后台绑定手机 Authenticator 2FA，务必切换左下角 **`测试模式`** 创建 Test API Key（写入 `DODO_API_KEY` 与 `DODO_API_BASE_URL=https://test.dodopayments.com`）。
+2. **通过官方 Test API 秒建商品与 Webhook**：
+   * `POST /products` 创建 `50 Credits Pack`（\$5 一次性）→ 商品 ID **`pdt_0NuL3EHfPHYdHH0ViyNDc`**；
+   * `POST /webhooks` 创建 `https://imgtest.8i8i.top/api/webhooks/dodo`（事件 `payment.succeeded`）→ `GET /webhooks/{id}/secret` 获取签名密钥 `whsec_...`；
+   * 将 4 项 Dodo 变量与 `PAYMENT_MODE=test` 导入 Vercel 并重新部署。
+
+![Dodo Payments 沙箱 Webhook 端点配置完成](screenshots/s4_09_dodo_webhook.png)
+
+3. **公网双通道端到端实测通过**：
+   * `/api/me` 返回 `paymentProviders: { creem: true, dodo: true }`、`paymentMode: "test"`；
+   * Standard Webhooks 真实签名连发 2 次同订单 `pay_dodo_e2e_idempotency_001`：首次 `applied: true` 积分自动 +50（至 `150`），重放 `applied: false` 积分保持不变且跳过重复发信；
+   * 公网充值弹窗同时亮起 **Creem** 与 **Dodo Payments** 双通道按钮并显示 **`沙箱测试模式 · 不扣真钱`** 徽章，点击 Dodo 按钮实时跳转至 **`https://test.checkout.dodopayments.com/session/...`**：
+
+![公网双支付通道（Creem + Dodo）同时亮起与沙箱模式徽章](screenshots/s4_10_prod_dual_payment_ready.png)
+
+![实时创建的 Dodo Payments 沙箱收银台页面](screenshots/s4_11_dodo_sandbox_checkout.png)
+
 ---
 
 ## 阶段 5：合规页面、基础 SEO、Cloudflare Analytics 与 Resend 事务邮件
@@ -203,6 +221,6 @@
 
 ---
 
-## 仅剩 2 项外部账号凭证热激活（代码已 100% 就绪）
-1. **Dodo Payments 第二支付通道**：在 Ego Lite 的 Dodo 后台完成手机 2FA 扫码后，将 `DODO_API_KEY`、`DODO_WEBHOOK_SECRET`、`DODO_PRODUCT_ID_50` 填入 Vercel 即可自动亮起。
-2. **Resend 发信密钥**：在 Ego Lite 的 Resend 页面登录拿到 `RESEND_API_KEY` 填入 Vercel 即可自动触发真实收据邮件。
+## 全链路收尾说明
+* **阶段 0 ~ 阶段 6 核心商业闭环已 100% 公网跑通**（Next.js + Vercel + Cloudflare DNS/Turnstile/Analytics + Supabase Auth Google/邮箱 + 原子积分 + Agnes AI 生图 + Creem & Dodo 双支付沙箱 + 双 Webhook 验签幂等 + 合规四件套 + 基础 SEO + `PAYMENT_MODE=test|live` 零改代码切换）。
+* **唯一外部等待项**：Resend 新号自动风控复核通过后，生成 `RESEND_API_KEY` 填入 Vercel 即可自动激活充值确认邮件（代码已接通）。
