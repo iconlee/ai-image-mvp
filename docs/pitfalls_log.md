@@ -101,8 +101,21 @@
 
 ### 踩坑 4-2：Dodo Payments 创建 API Key 强制开启 2FA 双重验证
 - **现象**：在 Dodo Payments 测试模式点击 `创建 API 密钥` 时，系统拦截并弹出“设置双重身份验证以继续”（需邮箱 6 位验证码 + Authenticator 手机扫码 + 保存恢复码）。
-- **解法与架构优势**：正因为本项目采用双支付通道解耦抽象（`src/lib/payment/index.ts`），Creem 无需手机 2FA 即可立刻拿到 Test API Key + Webhook Secret 跑通整套支付闭环；Dodo 的后端 Adapter、结账接口与 Standard Webhooks 验签已同步部署上线，后续完成手机 2FA 补齐 3 个 Vercel 环境变量即可零改代码热激活。
+- **解法与架构优势**：正因为本项目采用双支付通道解耦抽象（`src/lib/payment/index.ts`），Creem 无需手机 2FA 即可立刻拿到 Test API Key + Webhook Secret 跑通整套支付闭环；Dodo 完成手机 2FA 绑定并补齐环境变量后即刻零改代码热激活。
+
+### 踩坑 4-2b：Dodo Payments 刷新页面可能切回 Live Mode 导致建出正式 Key
+- **现象**：首次在 Dodo 建完 API Key 后调用 `https://test.dodopayments.com/products` 返回 `401 This API key is a live mode key. This environment accepts only test mode keys.`。
+- **解法**：建测试密钥前务必确认顶部横幅显示 **`您当前处于测试模式`**（或点击左下角 **`测试模式`** 按钮），再在 Test Mode 下生成沙箱 API Key。
 
 ### 避坑 4-3：Webhook 验签必须使用原始字符串 `request.text()` 且配合数据库唯一索引幂等
 - **风险**：若用 `await req.json()` 再 `JSON.stringify()` 验签，字段顺序或空格变化会导致 HMAC 签名永远校验失败；若未对 `external_order_id` 做数据库唯一约束，支付平台超时重试 Webhook 会导致用户被重复加分。
 - **解法**：路由第一行用 `const rawBody = await req.text()` 配合 `crypto.timingSafeEqual` 验签，验签通过后再 `JSON.parse`，并调用 Supabase `grant_order_credits` RPC（`on conflict (external_order_id) do nothing`）保证同订单重放 N 次仅加 1 次积分。
+
+---
+
+## 阶段 5：Resend 事务邮件与监控
+
+### 踩坑 5-1：Resend 新注册免费账号触发 `temporarily suspended` 自动风控
+- **现象**：首次登录 Resend 后台顶部出现红色横幅 `Your account is temporarily suspended. Provide more information to reactivate it.`，此时 API Keys 与发信功能均被锁定。
+- **根因**：Resend 对代理/跨境 IP 新注册账号有严格的反垃圾邮件自动拦截。
+- **解法**：点击 `Open account review` 如实填写线上可访问域名（`https://imgtest.8i8i.top`，带完整的 `/privacy`、`/terms`、`/refund` 合规页）、**仅勾选 `Transactional` 与 `Notifications`（切勿勾选 `Marketing`）**，说明仅在支付 Webhook 成功后低频发送充值收据即可提交人工复核。业务代码侧对 `RESEND_API_KEY` 做优雅降级，确保未解封期间完全不阻断支付主流程。
